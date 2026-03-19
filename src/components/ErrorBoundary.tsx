@@ -1,7 +1,7 @@
-import React, { Component, ErrorInfo, ReactNode } from 'react';
+import React from 'react';
 
 interface Props {
-  children: ReactNode;
+  children: React.ReactNode;
 }
 
 interface State {
@@ -9,30 +9,34 @@ interface State {
   error: Error | null;
 }
 
-export class ErrorBoundary extends Component<Props, State> {
-  public override state: State = {
-    hasError: false,
-    error: null,
-  };
+export class ErrorBoundary extends React.Component<Props, State> {
+  constructor(props: Props) {
+    super(props);
+    this.state = {
+      hasError: false,
+      error: null,
+    };
+  }
 
   public static getDerivedStateFromError(error: Error): State {
     return { hasError: true, error };
   }
 
-  public override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+  public componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error('Uncaught error:', error, errorInfo);
   }
 
-  public override render() {
-    if (this.state.hasError) {
+  public render() {
+    const { hasError, error } = this.state;
+    if (hasError) {
       let errorMessage = 'Something went wrong.';
       try {
-        const parsed = JSON.parse(this.state.error?.message || '{}');
+        const parsed = JSON.parse(error?.message || '{}');
         if (parsed.error) {
           errorMessage = `Firestore Error: ${parsed.error} (${parsed.operationType} on ${parsed.path})`;
         }
       } catch (e) {
-        errorMessage = this.state.error?.message || errorMessage;
+        errorMessage = error?.message || errorMessage;
       }
 
       return (

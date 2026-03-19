@@ -8,7 +8,7 @@ interface VideoCardProps {
   video: Video;
 }
 
-export function VideoCard({ video }: VideoCardProps) {
+export const VideoCard: React.FC<VideoCardProps> = ({ video }) => {
   return (
     <Link to={`/video/${video.id}`} className="flex flex-col gap-3 group">
       <div className="relative aspect-video rounded-xl overflow-hidden bg-zinc-900">

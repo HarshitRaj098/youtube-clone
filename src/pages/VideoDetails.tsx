@@ -5,6 +5,7 @@ import { Video, Comment, Like } from '../types';
 import { formatDistanceToNow } from 'date-fns';
 import { ThumbsUp, Share2, MoreHorizontal, CheckCircle2, Loader2, AlertCircle, MessageSquare } from 'lucide-react';
 import { CommentSection } from '../components/CommentSection';
+import { getVideoDetails } from '../services/youtubeService';
 
 export function VideoDetails() {
   const { id } = useParams<{ id: string }>();
@@ -14,20 +15,38 @@ export function VideoDetails() {
   const [isLiked, setIsLiked] = useState(false);
   const user = auth.currentUser;
 
+  const getEmbedUrl = (url: string) => {
+    if (url.includes('youtube.com/watch?v=')) {
+      return url.replace('watch?v=', 'embed/');
+    }
+    if (url.includes('youtu.be/')) {
+      return url.replace('youtu.be/', 'youtube.com/embed/');
+    }
+    return url;
+  };
+
   useEffect(() => {
     if (!id) return;
 
     const fetchVideo = async () => {
+      setLoading(true);
       try {
+        // Try Firestore first
         const docRef = doc(db, 'videos', id);
         const docSnap = await getDoc(docRef);
         
         if (docSnap.exists()) {
           setVideo({ id: docSnap.id, ...docSnap.data() } as Video);
-          // Increment views
+          // Increment views in Firestore
           await updateDoc(docRef, { views: increment(1) });
         } else {
-          setError('Video not found.');
+          // Try YouTube
+          const youtubeVideo = await getVideoDetails(id);
+          if (youtubeVideo) {
+            setVideo(youtubeVideo);
+          } else {
+            setError('Video not found.');
+          }
         }
       } catch (err) {
         handleFirestoreError(err, OperationType.GET, `videos/${id}`);
@@ -39,7 +58,7 @@ export function VideoDetails() {
 
     fetchVideo();
 
-    // Check if user liked the video
+    // Check if user liked the video (works for both Firestore and YouTube videos)
     if (user && id) {
       const likeId = `${user.uid}_${id}`;
       const likeRef = doc(db, 'likes', likeId);
@@ -55,19 +74,30 @@ export function VideoDetails() {
 
     const likeId = `${user.uid}_${id}`;
     const likeRef = doc(db, 'likes', likeId);
+    
+    // For YouTube videos, we don't necessarily have a 'likes' count in Firestore to increment
+    // unless we create a shadow document for it.
+    // For now, let's just update the local state and Firestore 'likes' collection.
     const videoRef = doc(db, 'videos', id);
 
     try {
       if (isLiked) {
         await deleteDoc(likeRef);
-        await updateDoc(videoRef, { likes: increment(-1) });
+        // Only try to update video doc if it exists in Firestore
+        const videoSnap = await getDoc(videoRef);
+        if (videoSnap.exists()) {
+          await updateDoc(videoRef, { likes: increment(-1) });
+        }
       } else {
         await setDoc(likeRef, {
           userId: user.uid,
           videoId: id,
           createdAt: new Date()
         });
-        await updateDoc(videoRef, { likes: increment(1) });
+        const videoSnap = await getDoc(videoRef);
+        if (videoSnap.exists()) {
+          await updateDoc(videoRef, { likes: increment(1) });
+        }
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `likes/${likeId}`);
@@ -97,7 +127,7 @@ export function VideoDetails() {
       <div className="flex-1">
         <div className="aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl">
           <iframe
-            src={video.videoUrl.replace('watch?v=', 'embed/')}
+            src={getEmbedUrl(video.videoUrl)}
             title={video.title}
             className="w-full h-full border-none"
             allowFullScreen

@@ -4,6 +4,7 @@ import { db, collection, getDocs, query, orderBy, OperationType, handleFirestore
 import { Video } from '../types';
 import { VideoCard } from '../components/VideoCard';
 import { Loader2, Search as SearchIcon, AlertCircle } from 'lucide-react';
+import { searchYouTube } from '../services/youtubeService';
 
 export function Search() {
   const [searchParams] = useSearchParams();
@@ -16,23 +17,31 @@ export function Search() {
     const fetchVideos = async () => {
       setLoading(true);
       try {
-        // Firestore doesn't support full-text search natively without third-party services like Algolia.
-        // For this clone, we'll fetch all and filter client-side (not ideal for production, but works for a demo).
-        const q = query(collection(db, 'videos'), orderBy('createdAt', 'desc'));
-        const querySnapshot = await getDocs(q);
-        const videoData = querySnapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        })) as Video[];
+        // Try fetching from YouTube first if API key is present
+        const youtubeVideos = await searchYouTube(queryParam, 20);
         
-        const filtered = videoData.filter(v => 
-          v.title.toLowerCase().includes(queryParam.toLowerCase()) ||
-          v.description.toLowerCase().includes(queryParam.toLowerCase()) ||
-          v.authorName.toLowerCase().includes(queryParam.toLowerCase()) ||
-          v.tags?.some(tag => tag.toLowerCase().includes(queryParam.toLowerCase()))
-        );
+        if (youtubeVideos.length > 0) {
+          setVideos(youtubeVideos);
+        } else {
+          // Fallback to Firestore
+          // Firestore doesn't support full-text search natively without third-party services like Algolia.
+          // For this clone, we'll fetch all and filter client-side (not ideal for production, but works for a demo).
+          const q = query(collection(db, 'videos'), orderBy('createdAt', 'desc'));
+          const querySnapshot = await getDocs(q);
+          const videoData = querySnapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+          })) as Video[];
+          
+          const filtered = videoData.filter(v => 
+            v.title.toLowerCase().includes(queryParam.toLowerCase()) ||
+            v.description.toLowerCase().includes(queryParam.toLowerCase()) ||
+            v.authorName.toLowerCase().includes(queryParam.toLowerCase()) ||
+            v.tags?.some(tag => tag.toLowerCase().includes(queryParam.toLowerCase()))
+          );
 
-        setVideos(filtered);
+          setVideos(filtered);
+        }
       } catch (err) {
         handleFirestoreError(err, OperationType.LIST, 'videos');
         setError('Failed to load search results.');

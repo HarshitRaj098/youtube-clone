@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { Search, Menu, Video, Bell, User, LogIn, LogOut, Play } from 'lucide-react';
 import { auth, googleProvider, signInWithPopup, signOut } from '../firebase';
 import { useNavigate, Link } from 'react-router-dom';
+import { useSidebar } from '../context/SidebarContext';
 
 export function Header() {
   const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
   const user = auth.currentUser;
+  const { toggle } = useSidebar();
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,7 +37,10 @@ export function Header() {
   return (
     <header className="fixed top-0 left-0 right-0 h-14 bg-zinc-950 flex items-center justify-between px-4 z-50 border-b border-zinc-800">
       <div className="flex items-center gap-4">
-        <button className="p-2 hover:bg-zinc-800 rounded-full text-white lg:hidden">
+        <button 
+          onClick={toggle}
+          className="p-2 hover:bg-zinc-800 rounded-full text-white lg:hidden"
+        >
           <Menu size={20} />
         </button>
         <Link to="/" className="flex items-center gap-1 text-white font-bold text-xl tracking-tighter">

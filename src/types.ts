@@ -1,5 +1,7 @@
 import { Timestamp } from './firebase';
 
+export { Timestamp };
+
 export interface User {
   uid: string;
   displayName: string;
