@@ -1,0 +1,5 @@
+{
+  "name": "StreamPulse",
+  "description": "A high-performance, secure YouTube clone built with React, Tailwind CSS, and Firebase.",
+  "requestFramePermissions": []
+}
